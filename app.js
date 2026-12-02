@@ -39,6 +39,10 @@ function render() {
   $('#gift-count').textContent = state.gifts.length;
   $('#all-count').textContent = state.gifts.length;
   $('#opened-count').textContent = opened;
+  $('#collection-description').textContent = state.gifts.length === 0
+    ? '음식을 직접 추가하면 이곳에 선물 상자가 생겨요.'
+    : '어떤 음식이 담겨 있을까요? 선물 상자를 톡, 열어 보세요.';
+  $('#collection-footnote').hidden = state.gifts.length === 0;
   document.querySelectorAll('[data-filter]').forEach(button => {
     const selected = button.dataset.filter === state.filter;
     button.classList.toggle('active', selected);
@@ -50,7 +54,7 @@ function render() {
   $('#shuffle').hidden = visible.length < 2;
   if (empty) {
     if (state.gifts.length === 0) {
-      $('#empty-title').textContent = '첫 번째 음식 선물을 기다리고 있어요';
+      $('#empty-title').textContent = '아직 도착한 선물이 없어요';
       $('#empty-description').textContent = '크리스마스에 함께 먹고 싶은 음식을 가장 먼저 선물해 주세요.';
       $('#empty-action').textContent = '첫 음식 선물하기';
     } else {
