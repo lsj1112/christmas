@@ -22,7 +22,7 @@ npm run dev
 - 전체 / 아직 안 연 선물 / 열어본 편지 필터, 선물 섞기
 - 모바일 화면, 키보드 조작, 모달 포커스, 모션 감소 설정 지원
 
-초기 8개 항목은 예시 데이터입니다. 모든 변경은 메모리에만 유지되고 새로고침하면 초기화됩니다.
+목록은 등록된 음식 없이 시작하며, 직접 추가한 선물만 표시합니다. 모든 변경은 메모리에만 유지되고 새로고침하면 초기화됩니다.
 
 ## 정적 빌드와 GitHub Pages 배포
 
@@ -37,6 +37,6 @@ npm run build
 
 ## 향후 Firebase 연결
 
-Firebase 연결 시 `app.js`의 `state.gifts`, 초기 예시 데이터 및 폼 제출 부분을 Firestore 읽기/쓰기와 연결할 수 있습니다. 열람 여부는 사용자별 상태로 분리하는 것을 권장합니다. 사용자 입력은 `textContent`로 표시합니다.
+Firebase 연결 시 `app.js`의 `state.gifts` 초기 로딩 및 폼 제출 부분을 Firestore 읽기/쓰기와 연결할 수 있습니다. 열람 여부는 사용자별 상태로 분리하는 것을 권장합니다. 사용자 입력은 `textContent`로 표시합니다.
 
 폰트: Pretendard, Cormorant Garamond (SIL Open Font License). 라이선스는 `assets/`에 포함되어 있습니다. 일러스트는 이 프로젝트의 SVG로 제작되었습니다.

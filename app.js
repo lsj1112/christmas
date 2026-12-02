@@ -1,16 +1,5 @@
-const sampleGifts = [
-  { id: 'gift-1', sender: '지우', food: '따끈한 오븐 라자냐', wrap: 'red', date: '2026.12.02' },
-  { id: 'gift-2', sender: '익명의 산타', food: '딸기 생크림 케이크', wrap: 'green', date: '2026.12.02' },
-  { id: 'gift-3', sender: '수민', food: '로즈메리 로스트 치킨', wrap: 'gold', date: '2026.12.02' },
-  { id: 'gift-4', sender: '겨울을 좋아하는 사람', food: '버섯 크림 리소토', wrap: 'cream', date: '2026.12.01' },
-  { id: 'gift-5', sender: '익명의 산타', food: '따뜻한 뱅쇼와 치즈 플래터', wrap: 'rose', date: '2026.12.01' },
-  { id: 'gift-6', sender: '유진', food: '버터 향 가득한 감자 그라탱', wrap: 'sage', date: '2026.12.01' },
-  { id: 'gift-7', sender: '민서', food: '진저브레드 쿠키와 핫초코', wrap: 'red', date: '2026.12.01' },
-  { id: 'gift-8', sender: '익명의 산타', food: '함께 구워 먹는 소고기 스테이크', wrap: 'green', date: '2026.12.01' },
-];
-
 // UI 단계에서는 메모리만 사용합니다. 추후 Firebase 연동 시 이 데이터 경계를 교체합니다.
-const state = { gifts: sampleGifts.map(gift => ({ ...gift, opened: false })), filter: 'all' };
+const state = { gifts: [], filter: 'all' };
 const $ = selector => document.querySelector(selector);
 const grid = $('#gift-grid');
 const composeDialog = $('#compose-dialog');
@@ -58,10 +47,17 @@ function render() {
   const empty = visible.length === 0;
   $('#empty-state').hidden = !empty;
   grid.hidden = empty;
+  $('#shuffle').hidden = visible.length < 2;
   if (empty) {
-    $('#empty-title').textContent = state.filter === 'opened' ? '아직 열어본 편지가 없어요' : '모든 선물을 열어 보았어요!';
-    $('#empty-description').textContent = state.filter === 'opened' ? '마음에 드는 선물 상자를 열어 첫 번째 편지를 만나 보세요.' : '열어본 편지를 다시 읽거나, 당신의 맛있는 마음을 선물해 주세요.';
-    $('#empty-action').textContent = state.filter === 'opened' ? '모든 선물 보기' : '열어본 편지 보기';
+    if (state.gifts.length === 0) {
+      $('#empty-title').textContent = '첫 번째 음식 선물을 기다리고 있어요';
+      $('#empty-description').textContent = '크리스마스에 함께 먹고 싶은 음식을 가장 먼저 선물해 주세요.';
+      $('#empty-action').textContent = '첫 음식 선물하기';
+    } else {
+      $('#empty-title').textContent = state.filter === 'opened' ? '아직 열어본 편지가 없어요' : '모든 선물을 열어 보았어요!';
+      $('#empty-description').textContent = state.filter === 'opened' ? '마음에 드는 선물 상자를 열어 첫 번째 편지를 만나 보세요.' : '열어본 편지를 다시 읽거나, 당신의 맛있는 마음을 선물해 주세요.';
+      $('#empty-action').textContent = state.filter === 'opened' ? '모든 선물 보기' : '열어본 편지 보기';
+    }
   }
 }
 
@@ -249,6 +245,10 @@ document.querySelectorAll('[data-filter]').forEach(button => button.addEventList
   render();
 }));
 $('#empty-action').addEventListener('click', () => {
+  if (state.gifts.length === 0) {
+    openCompose();
+    return;
+  }
   state.filter = state.filter === 'opened' ? 'all' : 'opened';
   render();
   document.querySelector(`[data-filter="${state.filter}"]`).focus({ preventScroll: true });
