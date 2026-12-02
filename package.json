@@ -1,0 +1,12 @@
+{
+  "name": "christmas-table",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "선물처럼 열어 보는 크리스마스 음식 추천 편지",
+  "scripts": {
+    "dev": "node scripts/serve.mjs",
+    "build": "node scripts/build.mjs",
+    "check": "node --check app.js && node --check scripts/serve.mjs && node --check scripts/build.mjs"
+  }
+}
