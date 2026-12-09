@@ -65,3 +65,7 @@ dialog{padding:0;border:1px solid #dedfce;box-shadow:0 20px 100px #12342730;max-
   .wrap-preview .gift-illustration{width:104px;height:100px}
   .wrap-preview-copy #wrap-preview-name{font-size:14px}
 }
+
+.letter-preview .preview-to,.letter-preview .preview-wish{display:none}
+.letter-preview .preview-intro{margin:14px 0 6px;flex-shrink:0}
+.letter-preview .preview-food{flex:1;min-height:0;margin-bottom:12px}
