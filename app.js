@@ -33,9 +33,8 @@ function getObjectParticle(value) {
   return /(?:[lmn]|ng)$/i.test(pronounced) ? '을' : '를';
 }
 
-function formatFoodInvitation(food) {
-  const name = String(food ?? '').trim();
-  return name ? name + getObjectParticle(name) + ' 함께 먹어요.' : '함께 먹어요.';
+function formatFoodRecommendation(food) {
+  return getObjectParticle(food) + ' 추천해요.';
 }
 
 function giftIllustration(wrap, index, namespace = 'gift') {
@@ -126,8 +125,9 @@ function createLetterPreview(gift) {
   button.type = 'button';
   button.className = 'letter-preview';
   button.setAttribute('aria-label', `${gift.food}, ${gift.sender}의 편지 자세히 보기`);
-  button.innerHTML = '<span class="preview-topline">CHRISTMAS POST<span class="mini-stamp" aria-hidden="true">✳</span></span><span class="preview-to">To. 크리스마스를 기다리는 당신</span><span class="preview-intro">올 크리스마스엔</span><span class="preview-food"></span><hr class="preview-rule" /><span class="preview-from"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg></span><span class="preview-wish handwriting">Have a delicious Christmas.</span>';
-  button.querySelector('.preview-food').textContent = formatFoodInvitation(gift.food);
+  button.innerHTML = '<span class="preview-topline">CHRISTMAS POST<span class="mini-stamp" aria-hidden="true">✳</span></span><span class="preview-to">To. 크리스마스를 기다리는 당신</span><span class="preview-message"><span class="preview-food"></span><span class="preview-intro preview-recommendation"></span></span><hr class="preview-rule" /><span class="preview-from"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg></span><span class="preview-wish handwriting">Have a delicious Christmas.</span>';
+  button.querySelector('.preview-food').textContent = gift.food;
+  button.querySelector('.preview-recommendation').textContent = formatFoodRecommendation(gift.food);
   button.querySelector('.preview-from span').textContent = `From. ${gift.sender}`;
   button.addEventListener('click', () => showLetter(gift));
   return button;
@@ -220,7 +220,8 @@ async function openAllGifts() {
 
 function showLetter(gift) {
   letterReturnId = gift.id;
-  $('#letter-title').textContent = formatFoodInvitation(gift.food);
+  $('#letter-title').textContent = gift.food;
+  $('#letter-recommendation').textContent = formatFoodRecommendation(gift.food);
   $('#letter-sender').textContent = `From. ${gift.sender}`;
   $('#letter-date').textContent = gift.date;
   if (!letterDialog.open) letterDialog.showModal();
