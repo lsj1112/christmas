@@ -9,7 +9,7 @@
     <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml" />
     <link rel="preload" href="./assets/pretendard.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="./styles.css" />
-    <script src="./app.js" defer></script>
+    <script type="module" src="./app.js"></script>
   </head>
   <body>
     <a class="skip-link" href="#gifts">선물 목록으로 건너뛰기</a>
@@ -47,8 +47,9 @@
             <button type="button" class="shuffle-button" id="shuffle" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m17 3 4 4-4 4M3 17h3c5 0 7-10 12-10h3M17 13l4 4-4 4M3 7h3c2 0 3.5 1.5 5 4m3 4c1.2 1.3 2.4 2 4 2h3"/></svg>선물 섞기</button>
           </div>
         </div>
+        <div class="storage-status" id="storage-status" role="status" aria-live="polite"><p id="storage-message">도착한 선물을 불러오고 있어요.</p><button type="button" class="connection-retry" id="retry-storage" hidden>다시 연결</button></div>
         <div class="gift-grid" id="gift-grid" aria-live="polite" aria-relevant="additions" hidden></div>
-        <div class="empty-state" id="empty-state"><h3 id="empty-title">아직 도착한 선물이 없어요</h3><p id="empty-description">위의 ‘음식 선물하기’를 눌러 첫 번째 음식을 추가해 주세요.</p><button type="button" class="button button-outline" id="empty-action" hidden>모든 선물 보기</button></div>
+        <div class="empty-state" id="empty-state" hidden><h3 id="empty-title">아직 도착한 선물이 없어요</h3><p id="empty-description">위의 ‘음식 선물하기’를 눌러 첫 번째 음식을 추가해 주세요.</p><button type="button" class="button button-outline" id="empty-action" hidden>모든 선물 보기</button></div>
         <p class="collection-footnote" id="collection-footnote" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg>모든 선물에는 누군가의 맛있는 진심이 담겨 있어요.</p>
       </section>
 
@@ -91,8 +92,10 @@
           <div class="form-field"><div class="label-line"><label for="food-name">선물할 음식 <span class="required" aria-hidden="true">*</span><span class="sr-only"> (필수)</span></label><span class="character-count"><span id="food-count">0</span> / 40</span></div><input type="text" id="food-name" name="food" maxlength="40" required placeholder="함께 먹고 싶은 음식 이름을 적어 주세요" aria-describedby="food-error" /><p class="field-error" id="food-error" hidden>선물할 음식 이름을 적어 주세요.</p></div>
           <fieldset class="wrap-field"><legend>선물 포장 고르기</legend><div class="wrap-options"><label class="wrap-option"><input type="radio" name="wrap" value="red" checked /><span class="wrap-swatch swatch-red"></span><span>크리스마스 레드</span></label><label class="wrap-option"><input type="radio" name="wrap" value="green" /><span class="wrap-swatch swatch-green"></span><span>포레스트 그린</span></label><label class="wrap-option"><input type="radio" name="wrap" value="gold" /><span class="wrap-swatch swatch-gold"></span><span>따뜻한 골드</span></label></div><div class="wrap-preview-panel"><div class="wrap-preview" id="wrap-preview" aria-hidden="true"></div><div class="wrap-preview-copy"><span class="wrap-preview-kicker">선물 상자 미리보기</span><p id="wrap-preview-name" role="status" aria-live="polite">크리스마스 레드 포장</p><p>선택한 색상으로 포장해 드려요.</p></div></div></fieldset>
           <div class="form-note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 5l8 7 8-7"/></svg><p>보내주신 음식은 편지에 담아 예쁘게 포장해 드릴게요.</p></div>
-          <button type="submit" class="button button-green submit-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v11H4zM2 6h20v4H2zM12 6v15"/><path d="M12 6S5 7 5 3.5 12 1 12 6Zm0 0s7 1 7-2.5S12 1 12 6Z"/></svg>포장해서 선물 보내기</button>
-          <p class="demo-note">체험용 화면이에요. 추가한 선물은 새로고침하면 사라져요.</p>
+          <p class="field-error save-error" id="save-error" role="alert" hidden></p>
+          <button type="submit" class="button button-green submit-button" id="submit-gift" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v11H4zM2 6h20v4H2zM12 6v15"/><path d="M12 6S5 7 5 3.5 12 1 12 6Zm0 0s7 1 7-2.5S12 1 12 6Z"/></svg><span id="submit-gift-label">포장해서 선물 보내기</span></button>
+          <p class="demo-note" id="save-note">저장소에 연결되면 선물을 보낼 수 있어요.</p>
+          <button type="button" class="connection-retry form-connection-retry" id="retry-save-connection" hidden>다시 연결</button>
         </form>
       </div>
     </dialog>

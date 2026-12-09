@@ -1,0 +1,32 @@
+rules_version = '2';
+// Shared, append-only gift records. There are no private user profiles here.
+// gifts/{giftId}: a gift UUID; food (1-40 chars), sender (1-20 chars),
+// wrap (red/green/gold), authorId (the anonymous Auth UID), createdAt (server timestamp).
+// All fields are required and immutable. Read access requires a Firebase session.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    function isOwner(authorId) {
+      return isAuthenticated() && authorId == request.auth.uid;
+    }
+    function isValidGift(data) {
+      return data.keys().hasAll(['food', 'sender', 'wrap', 'authorId', 'createdAt'])
+        && data.keys().hasOnly(['food', 'sender', 'wrap', 'authorId', 'createdAt'])
+        && data.food is string && data.food.size() > 0 && data.food.size() <= 40
+        && data.sender is string && data.sender.size() > 0 && data.sender.size() <= 20
+        && data.wrap in ['red', 'green', 'gold']
+        && data.authorId is string && data.authorId.size() > 0 && data.authorId.size() <= 128
+        && data.createdAt is timestamp && data.createdAt == request.time;
+    }
+    match /gifts/{giftId} {
+      allow read: if isAuthenticated();
+      allow create: if isOwner(request.resource.data.authorId)
+        && giftId.matches('gift-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}')
+        && isValidGift(request.resource.data);
+      // Gifts are append-only; even their author cannot alter a sent gift.
+      allow update, delete: if false;
+    }
+  }
+}

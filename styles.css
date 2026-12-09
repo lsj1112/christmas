@@ -72,3 +72,12 @@ dialog{padding:0;border:1px solid #dedfce;box-shadow:0 20px 100px #12342730;max-
 .letter-preview .preview-recommendation{display:block;margin:0;line-height:1.6}
 .full-letter #letter-title{margin:0 0 6px}
 .full-letter .letter-recommendation{margin:0 0 25px}
+.storage-status{display:flex;align-items:center;justify-content:center;gap:14px;padding:24px 20px;border:1px dashed #d9ddce;border-radius:6px;color:#7b856f;background:#eff1e7}
+.storage-status p{margin:0;font-size:14px;line-height:1.7;text-align:center;word-break:keep-all}
+.storage-status.connection-error{border-color:#d8b9aa;background:#f5ece4;color:#94584a}
+.connection-retry{border:1px solid #c8d0bb;border-radius:4px;background:transparent;padding:7px 11px;font-size:13px;color:var(--ink);white-space:nowrap}
+.connection-retry:hover{background:#e5eada}
+.form-connection-retry{display:block;margin:9px auto 0}
+.submit-button:disabled{opacity:.55;cursor:default;transform:none;box-shadow:none}
+.save-error{margin:0 0 12px;line-height:1.7}
+@media(max-width:600px){.storage-status{flex-direction:column;gap:10px;padding:22px 16px}.storage-status p{font-size:14px}}
