@@ -52,11 +52,11 @@ function render() {
   $('#empty-state').hidden = !empty;
   grid.hidden = empty;
   $('#shuffle').hidden = visible.length < 2;
+  $('#empty-action').hidden = state.gifts.length === 0;
   if (empty) {
     if (state.gifts.length === 0) {
       $('#empty-title').textContent = '아직 도착한 선물이 없어요';
-      $('#empty-description').textContent = '크리스마스에 함께 먹고 싶은 음식을 가장 먼저 선물해 주세요.';
-      $('#empty-action').textContent = '첫 음식 선물하기';
+      $('#empty-description').textContent = '위의 ‘음식 선물하기’를 눌러 첫 번째 음식을 추가해 주세요.';
     } else {
       $('#empty-title').textContent = state.filter === 'opened' ? '아직 열어본 편지가 없어요' : '모든 선물을 열어 보았어요!';
       $('#empty-description').textContent = state.filter === 'opened' ? '마음에 드는 선물 상자를 열어 첫 번째 편지를 만나 보세요.' : '열어본 편지를 다시 읽거나, 당신의 맛있는 마음을 선물해 주세요.';
@@ -186,7 +186,6 @@ function showToast(message) {
 }
 
 document.querySelectorAll('[data-compose]').forEach(button => button.addEventListener('click', openCompose));
-$('#reply-compose').addEventListener('click', openCompose);
 $('#close-compose').addEventListener('click', () => composeDialog.close());
 composeDialog.addEventListener('close', () => { unlockScroll(); if (composeReturnFocus?.isConnected && !composeReturnFocus.closest('dialog')) composeReturnFocus.focus({ preventScroll: true }); });
 $('#close-letter').addEventListener('click', closeLetter);
@@ -249,10 +248,6 @@ document.querySelectorAll('[data-filter]').forEach(button => button.addEventList
   render();
 }));
 $('#empty-action').addEventListener('click', () => {
-  if (state.gifts.length === 0) {
-    openCompose();
-    return;
-  }
   state.filter = state.filter === 'opened' ? 'all' : 'opened';
   render();
   document.querySelector(`[data-filter="${state.filter}"]`).focus({ preventScroll: true });
