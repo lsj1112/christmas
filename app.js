@@ -1,5 +1,5 @@
 // UI 단계에서는 메모리만 사용합니다. 추후 Firebase 연동 시 이 데이터 경계를 교체합니다.
-const state = { gifts: [], filter: 'all' };
+const state = { gifts: [], filter: 'all', openingAll: false };
 const $ = selector => document.querySelector(selector);
 const grid = $('#gift-grid');
 const composeDialog = $('#compose-dialog');
@@ -20,9 +20,27 @@ const palettes = {
 };
 const coverTitles = ['당신을 위한 맛있는 선물', '어떤 크리스마스가 담겼을까요?', '설레는 마음을 포장했어요', '작은 상자 속, 따뜻한 한 끼'];
 
-function giftIllustration(wrap, index) {
+function getObjectParticle(value) {
+  // Normalize decomposed Korean and ignore decoration after the food name.
+  const pronounced = String(value ?? '').trim().normalize('NFC').replace(/[\p{P}\p{S}\p{M}\s]+$/gu, '');
+  const last = Array.from(pronounced).at(-1);
+  if (!last) return '를';
+  const code = last.codePointAt(0);
+  if (code >= 0xAC00 && code <= 0xD7A3) return (code - 0xAC00) % 28 === 0 ? '를' : '을';
+  if (/[\u11A8-\u11C2ㄱ-ㅎ]/u.test(last)) return '을';
+  if (/\d/u.test(last)) return '013678'.includes(last) ? '을' : '를';
+  // Common Latin food endings: ham, ramen, bagel, pudding.
+  return /(?:[lmn]|ng)$/i.test(pronounced) ? '을' : '를';
+}
+
+function formatFoodInvitation(food) {
+  const name = String(food ?? '').trim();
+  return name ? name + getObjectParticle(name) + ' 함께 먹어요.' : '함께 먹어요.';
+}
+
+function giftIllustration(wrap, index, namespace = 'gift') {
   const p = palettes[wrap] || palettes.red;
-  const patternId = `pattern-${index}`;
+  const patternId = `pattern-${namespace}-${index}`;
   const shape = index % 3;
   const transform = shape === 1 ? 'translate(13 -9) scale(.87 1.08)' : shape === 2 ? 'translate(-8 20) scale(1.08 .86)' : '';
   let pattern;
@@ -30,6 +48,22 @@ function giftIllustration(wrap, index) {
   else if (p.pattern === 'lines') pattern = `<pattern id="${patternId}" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)"><path d="M0 0v12" stroke="${p.print}" stroke-width="1.4" opacity=".37"/></pattern>`;
   else pattern = `<pattern id="${patternId}" width="28" height="25" patternUnits="userSpaceOnUse"><path d="m10 5 1.2 4 4 1.2-4 1.2-1.2 4-1.2-4-4-1.2 4-1.2Z" fill="${p.print}" opacity=".75"/></pattern>`;
   return `<svg class="gift-illustration" viewBox="0 0 200 180" fill="none" aria-hidden="true"><defs>${pattern}</defs><ellipse cx="101" cy="164" rx="61" ry="6" fill="#a5a68a" opacity=".13"/><g transform="${transform}"><g class="gift-body"><path d="M45 79h111v78H45z" fill="${p.body}"/><path d="M45 79h111v78H45z" fill="url(#${patternId})"/><path d="M146 79h10v78h-10z" fill="${p.side}"/><path d="M45 83h111v5H45z" fill="${p.side}" opacity=".4"/><path d="M91 79h20v78H91z" fill="${p.ribbon}"/><path d="M95 79h4v78h-4z" fill="${p.ribbonLight}" opacity=".65"/></g><g class="gift-lid"><path d="M37 65h127v20H37z" fill="${p.lid}"/><path d="M37 65h127v20H37z" fill="url(#${patternId})"/><path d="M37 82h127v3H37z" fill="${p.side}" opacity=".35"/><path d="M91 65h20v20H91z" fill="${p.ribbon}"/><path d="M95 65h4v20h-4z" fill="${p.ribbonLight}"/></g><g class="gift-bow"><path d="M99 66C84 47 62 34 58 48c-6 17 22 22 41 18Z" fill="${p.ribbon}" stroke="${p.ribbonShade}" stroke-width="1.3"/><path d="M92 62c-12-1-25-7-25-13 9 1 18 7 25 13Z" fill="${p.ribbonShade}"/><path d="M103 65c9-21 29-35 37-22 9 16-14 25-37 22Z" fill="${p.ribbonLight}" stroke="${p.ribbonShade}" stroke-width="1.3"/><path d="M110 60c8-10 17-16 23-14-1 6-10 12-23 14Z" fill="${p.ribbonShade}" opacity=".8"/><path d="M97 64C88 78 78 89 66 93l4-12-10-4c14-1 24-8 33-16" fill="${p.ribbon}"/><path d="M106 64c11 10 19 24 22 39l7-11 11 3c-5-16-17-29-35-34" fill="${p.ribbonLight}"/><path d="m94 60 12-1 5 10-17 2z" fill="${p.ribbon}" stroke="${p.ribbonShade}" stroke-width=".8"/></g></g><g opacity=".85"><path d="m160 40 1.5 5 5 1.5-5 1.5-1.5 5-1.5-5-5-1.5 5-1.5Z" fill="#b69d65"/><path d="m35 105 1 3.5 3.5 1-3.5 1-1 3.5-1-3.5-3.5-1 3.5-1Z" fill="#9aa380"/><circle cx="48" cy="48" r="1.6" fill="#b29b68"/><circle cx="169" cy="113" r="1.3" fill="#b29b68"/></g>${wrap === 'cream' ? '<g transform="translate(137 77) rotate(-15)"><path d="M0 0 8-23" stroke="#496a46"/><path d="M3-8c-12 0-14-9-10-13 8 1 10 7 10 13Zm2-6c12 0 14-8 10-12-7 0-10 7-10 12Z" fill="#71835a"/><circle cx="0" cy="-3" r="3" fill="#a9473b"/><circle cx="5" cy="-3" r="3" fill="#b95b45"/></g>' : ''}</svg>`;
+}
+
+function updateWrapPreview() {
+  const wrap = form.querySelector('input[name="wrap"]:checked')?.value || 'red';
+  const labels = { red: '크리스마스 레드', green: '포레스트 그린', gold: '따뜻한 골드' };
+  $('#wrap-preview').innerHTML = giftIllustration(wrap, 0, 'preview');
+  $('#wrap-preview-name').textContent = (labels[wrap] || labels.red) + ' 포장';
+}
+
+function updateOpenAllButton() {
+  const count = state.gifts.filter(gift => !gift.opened).length;
+  const button = $('#open-all');
+  button.disabled = state.openingAll || count === 0;
+  button.setAttribute('aria-busy', String(state.openingAll));
+  button.setAttribute('aria-label', count ? '선물 ' + count + '개 한 번에 열기' : '선물 한 번에 열기');
+  $('#open-all-label').textContent = state.openingAll ? '선물 여는 중…' : '선물 한 번에 열기';
 }
 
 function render() {
@@ -47,11 +81,14 @@ function render() {
     const selected = button.dataset.filter === state.filter;
     button.classList.toggle('active', selected);
     button.setAttribute('aria-pressed', String(selected));
+    button.disabled = state.openingAll;
   });
   const empty = visible.length === 0;
   $('#empty-state').hidden = !empty;
   grid.hidden = empty;
   $('#shuffle').hidden = visible.length < 2;
+  $('#shuffle').disabled = state.openingAll;
+  updateOpenAllButton();
   $('#empty-action').hidden = state.gifts.length === 0;
   if (empty) {
     if (state.gifts.length === 0) {
@@ -89,8 +126,8 @@ function createLetterPreview(gift) {
   button.type = 'button';
   button.className = 'letter-preview';
   button.setAttribute('aria-label', `${gift.food}, ${gift.sender}의 편지 자세히 보기`);
-  button.innerHTML = '<span class="preview-topline">CHRISTMAS POST<span class="mini-stamp" aria-hidden="true">✳</span></span><span class="preview-to">To. 크리스마스를 기다리는 당신</span><span class="preview-intro">올 크리스마스엔 함께 먹어요.</span><span class="preview-food"></span><hr class="preview-rule" /><span class="preview-from"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg></span><span class="preview-wish handwriting">Have a delicious Christmas.</span>';
-  button.querySelector('.preview-food').textContent = gift.food;
+  button.innerHTML = '<span class="preview-topline">CHRISTMAS POST<span class="mini-stamp" aria-hidden="true">✳</span></span><span class="preview-to">To. 크리스마스를 기다리는 당신</span><span class="preview-intro">올 크리스마스엔</span><span class="preview-food"></span><hr class="preview-rule" /><span class="preview-from"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg></span><span class="preview-wish handwriting">Have a delicious Christmas.</span>';
+  button.querySelector('.preview-food').textContent = formatFoodInvitation(gift.food);
   button.querySelector('.preview-from span').textContent = `From. ${gift.sender}`;
   button.addEventListener('click', () => showLetter(gift));
   return button;
@@ -124,7 +161,9 @@ function openGift(gift, card) {
   card.classList.add('opening');
   burst(card);
   setTimeout(() => {
+    if (gift.opened) return;
     gift.opened = true;
+    if (state.openingAll) return;
     if (!card.isConnected) {
       render();
       $('#announcement').textContent = `${gift.sender}의 선물이 열렸어요. 추천 음식은 ${gift.food}입니다.`;
@@ -137,6 +176,7 @@ function openGift(gift, card) {
     card.classList.remove('opening');
     card.classList.add('opened');
     $('#opened-count').textContent = state.gifts.filter(item => item.opened).length;
+    updateOpenAllButton();
     $('#announcement').textContent = `${gift.sender}의 선물이 열렸어요. 추천 음식은 ${gift.food}입니다.`;
     if (hadFocus) preview.focus({ preventScroll: true });
     if (state.filter === 'unopened') {
@@ -146,9 +186,41 @@ function openGift(gift, card) {
   }, reduceMotion.matches ? 0 : 360);
 }
 
+async function openAllGifts() {
+  if (state.openingAll) return;
+  const gifts = state.gifts.filter(gift => !gift.opened);
+  if (gifts.length === 0) return;
+  const targetIds = new Set(gifts.map(gift => gift.id));
+  const restoreFocus = document.activeElement === $('#open-all');
+  state.openingAll = true;
+  state.filter = 'all';
+  render();
+  grid.setAttribute('aria-busy', 'true');
+  for (const card of grid.children) {
+    if (!targetIds.has(card.dataset.id)) continue;
+    card.classList.add('opening');
+    burst(card);
+  }
+  await new Promise(resolve => setTimeout(resolve, reduceMotion.matches ? 0 : 360));
+  gifts.forEach(gift => { gift.opened = true; });
+  state.openingAll = false;
+  render();
+  grid.removeAttribute('aria-busy');
+  for (const card of grid.children) {
+    if (targetIds.has(card.dataset.id)) card.querySelector('.letter-preview')?.classList.add('letter-reveal');
+  }
+  const message = '선물 ' + gifts.length + '개를 한 번에 열었어요.';
+  $('#announcement').textContent = message;
+  showToast(message);
+  if (restoreFocus && !composeDialog.open && !letterDialog.open) {
+    const firstNewCard = Array.from(grid.children).find(card => targetIds.has(card.dataset.id));
+    firstNewCard?.querySelector('.letter-preview')?.focus({ preventScroll: true });
+  }
+}
+
 function showLetter(gift) {
   letterReturnId = gift.id;
-  $('#letter-title').textContent = gift.food;
+  $('#letter-title').textContent = formatFoodInvitation(gift.food);
   $('#letter-sender').textContent = `From. ${gift.sender}`;
   $('#letter-date').textContent = gift.date;
   if (!letterDialog.open) letterDialog.showModal();
@@ -174,6 +246,7 @@ function openCompose() {
   $('#food-count').textContent = '0';
   $('#food-error').hidden = true;
   $('#food-name').removeAttribute('aria-invalid');
+  updateWrapPreview();
   composeDialog.showModal();
   lockScroll();
 }
@@ -186,6 +259,10 @@ function showToast(message) {
 }
 
 document.querySelectorAll('[data-compose]').forEach(button => button.addEventListener('click', openCompose));
+$('#open-all').addEventListener('click', openAllGifts);
+form.addEventListener('change', event => {
+  if (event.target.name === 'wrap') updateWrapPreview();
+});
 $('#close-compose').addEventListener('click', () => composeDialog.close());
 composeDialog.addEventListener('close', () => { unlockScroll(); if (composeReturnFocus?.isConnected && !composeReturnFocus.closest('dialog')) composeReturnFocus.focus({ preventScroll: true }); });
 $('#close-letter').addEventListener('click', closeLetter);
@@ -266,4 +343,5 @@ $('#shuffle').addEventListener('click', () => {
   showToast('선물을 살짝 섞었어요. 새로운 설렘을 찾아보세요.');
 });
 
+updateWrapPreview();
 render();
