@@ -5,8 +5,14 @@
   "type": "module",
   "description": "선물처럼 열어 보는 크리스마스 음식 추천 편지",
   "scripts": {
-    "dev": "node scripts/serve.mjs",
+    "dev": "npm run build && node scripts/serve.mjs",
     "build": "node scripts/build.mjs",
-    "check": "node --check app.js && node --check scripts/serve.mjs && node --check scripts/build.mjs"
+    "check": "node --check app.js && node --check gift-store.js && node --check gift-history.js && node --check storage-config.js && node --check scripts/serve.mjs && node --check scripts/build.mjs && npm test",
+    "test": "node --test",
+    "verify:storage": "node scripts/verify-storage.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
+    "esbuild": "0.28.2"
   }
 }

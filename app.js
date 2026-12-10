@@ -1,5 +1,9 @@
-// UI 단계에서는 메모리만 사용합니다. 추후 Firebase 연동 시 이 데이터 경계를 교체합니다.
-const state = { gifts: [], filter: 'all', openingAll: false };
+import { createGiftStore } from './gift-store.js';
+import { createOpenedHistory, mergeGiftRecords, upsertSavedGift } from './gift-history.js';
+
+const state = { gifts: [], filter: 'all', openingAll: false, hasLoaded: false, loading: true, connected: false, saving: false, error: null };
+const giftStore = createGiftStore();
+const openedHistory = createOpenedHistory();
 const $ = selector => document.querySelector(selector);
 const grid = $('#gift-grid');
 const composeDialog = $('#compose-dialog');
@@ -9,6 +13,69 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 let toastTimer;
 let letterReturnId;
 let composeReturnFocus;
+let pendingSubmission;
+let stopListening;
+let connectionAttempt = 0;
+let initialLoadTimer;
+
+function updateConnectionState() {
+  const visible = state.loading || !state.connected || Boolean(state.error);
+  $('#storage-status').hidden = !visible;
+  $('#storage-status').classList.toggle('connection-error', Boolean(state.error));
+  $('#storage-message').textContent = state.error
+    ? '선물 목록에 연결하지 못했어요. 잠시 후 다시 연결해 주세요.'
+    : state.loading ? '도착한 선물을 불러오고 있어요.'
+      : '연결을 기다리고 있어요. 이미 불러온 선물은 계속 볼 수 있어요.';
+  $('#retry-storage').hidden = state.loading || state.connected;
+  $('#submit-gift').disabled = state.saving || !state.connected;
+  $('#submit-gift-label').textContent = state.saving ? '선물을 저장하고 있어요…' : '포장해서 선물 보내기';
+  $('#submit-gift').setAttribute('aria-busy', String(state.saving));
+  $('#save-note').textContent = state.connected
+    ? '보내주신 음식은 새로고침해도 사라지지 않아요.'
+    : '저장소에 연결되면 선물을 보낼 수 있어요.';
+  $('#retry-save-connection').hidden = state.connected || state.loading || state.saving;
+  form.querySelectorAll('input').forEach(input => { input.disabled = state.saving; });
+  if (!state.saving) $('#sender-name').disabled = $('#anonymous').checked;
+}
+
+async function connectStorage() {
+  const attempt = ++connectionAttempt;
+  stopListening?.();
+  state.loading = true;
+  state.connected = false;
+  state.error = null;
+  render();
+  const failed = error => {
+    if (attempt !== connectionAttempt) return;
+    clearTimeout(initialLoadTimer);
+    state.loading = false;
+    state.connected = false;
+    state.error = error;
+    console.warn('Gift storage connection failed:', error?.code || 'unknown');
+    render();
+  };
+  clearTimeout(initialLoadTimer);
+  initialLoadTimer = setTimeout(() => failed({ code: 'load-timeout' }), 25000);
+  try {
+    const stop = await giftStore.subscribe((records, metadata) => {
+      if (attempt !== connectionAttempt) return;
+      if (!metadata.fromCache) {
+        clearTimeout(initialLoadTimer);
+        state.gifts = mergeGiftRecords(records, state.gifts, openedHistory);
+        state.hasLoaded = true;
+      } else if (!state.hasLoaded && records.length) {
+        state.gifts = mergeGiftRecords(records, state.gifts, openedHistory);
+        state.hasLoaded = true;
+      }
+      state.loading = !state.hasLoaded;
+      state.connected = !metadata.fromCache;
+      state.error = null;
+      render();
+    }, failed);
+    if (attempt !== connectionAttempt) stop();
+    else stopListening = stop;
+  } catch (error) { failed(error); }
+}
 
 const palettes = {
   red: { body: '#b04a40', lid: '#bd5b4e', side: '#953b33', ribbon: '#e3d3a7', ribbonLight: '#f0e2bf', ribbonShade: '#c5b282', print: '#f8e8c8', pattern: 'dots' },
@@ -69,8 +136,8 @@ function render() {
   const visible = state.gifts.filter(gift => state.filter === 'all' || (state.filter === 'opened' ? gift.opened : !gift.opened));
   grid.replaceChildren(...visible.map(createCard));
   const opened = state.gifts.filter(gift => gift.opened).length;
-  $('#gift-count').textContent = state.gifts.length;
-  $('#all-count').textContent = state.gifts.length;
+  $('#gift-count').textContent = state.hasLoaded ? state.gifts.length : '…';
+  $('#all-count').textContent = state.hasLoaded ? state.gifts.length : '…';
   $('#opened-count').textContent = opened;
   $('#collection-description').textContent = state.gifts.length === 0
     ? '음식을 직접 추가하면 이곳에 선물 상자가 생겨요.'
@@ -80,15 +147,16 @@ function render() {
     const selected = button.dataset.filter === state.filter;
     button.classList.toggle('active', selected);
     button.setAttribute('aria-pressed', String(selected));
-    button.disabled = state.openingAll;
+    button.disabled = state.openingAll || !state.hasLoaded;
   });
   const empty = visible.length === 0;
-  $('#empty-state').hidden = !empty;
+  $('#empty-state').hidden = !empty || !state.hasLoaded;
   grid.hidden = empty;
   $('#shuffle').hidden = visible.length < 2;
   $('#shuffle').disabled = state.openingAll;
   updateOpenAllButton();
   $('#empty-action').hidden = state.gifts.length === 0;
+  updateConnectionState();
   if (empty) {
     if (state.gifts.length === 0) {
       $('#empty-title').textContent = '아직 도착한 선물이 없어요';
@@ -163,6 +231,7 @@ function openGift(gift, card) {
   setTimeout(() => {
     if (gift.opened) return;
     gift.opened = true;
+    openedHistory.remember([gift]);
     if (state.openingAll) return;
     if (!card.isConnected) {
       render();
@@ -203,6 +272,7 @@ async function openAllGifts() {
   }
   await new Promise(resolve => setTimeout(resolve, reduceMotion.matches ? 0 : 360));
   gifts.forEach(gift => { gift.opened = true; });
+  openedHistory.remember(gifts);
   state.openingAll = false;
   render();
   grid.removeAttribute('aria-busy');
@@ -241,13 +311,23 @@ function unlockScroll() { if (!composeDialog.open && !letterDialog.open) documen
 function openCompose() {
   composeReturnFocus = document.activeElement;
   if (letterDialog.open) letterDialog.close();
-  form.reset();
-  $('#sender-name').disabled = false;
-  $('#sender-name').placeholder = '이름 또는 별명';
-  $('#food-count').textContent = '0';
-  $('#food-error').hidden = true;
-  $('#food-name').removeAttribute('aria-invalid');
+  if (state.saving) {
+    if (!composeDialog.open) composeDialog.showModal();
+    lockScroll();
+    return;
+  }
+  const preserveDraft = pendingSubmission && !$('#save-error').hidden;
+  if (!preserveDraft) {
+    form.reset();
+    $('#sender-name').disabled = false;
+    $('#sender-name').placeholder = '이름 또는 별명';
+    $('#food-count').textContent = '0';
+    $('#food-error').hidden = true;
+    $('#save-error').hidden = true;
+    $('#food-name').removeAttribute('aria-invalid');
+  }
   updateWrapPreview();
+  updateConnectionState();
   composeDialog.showModal();
   lockScroll();
 }
@@ -261,11 +341,13 @@ function showToast(message) {
 
 document.querySelectorAll('[data-compose]').forEach(button => button.addEventListener('click', openCompose));
 $('#open-all').addEventListener('click', openAllGifts);
+$('#retry-storage').addEventListener('click', connectStorage);
+$('#retry-save-connection').addEventListener('click', connectStorage);
 form.addEventListener('change', event => {
   if (event.target.name === 'wrap') updateWrapPreview();
 });
 $('#close-compose').addEventListener('click', () => composeDialog.close());
-composeDialog.addEventListener('close', () => { unlockScroll(); if (composeReturnFocus?.isConnected && !composeReturnFocus.closest('dialog')) composeReturnFocus.focus({ preventScroll: true }); });
+composeDialog.addEventListener('close', () => { unlockScroll(); if ((document.activeElement === document.body || composeDialog.contains(document.activeElement)) && composeReturnFocus?.isConnected && !composeReturnFocus.closest('dialog')) composeReturnFocus.focus({ preventScroll: true }); });
 $('#close-letter').addEventListener('click', closeLetter);
 $('#letter-done').addEventListener('click', closeLetter);
 for (const dialog of [composeDialog, letterDialog]) {
@@ -293,8 +375,9 @@ $('#food-name').addEventListener('input', event => {
     event.target.removeAttribute('aria-invalid');
   }
 });
-form.addEventListener('submit', event => {
+form.addEventListener('submit', async event => {
   event.preventDefault();
+  if (state.saving || !state.connected) return;
   const food = $('#food-name').value.trim();
   if (!food) {
     $('#food-error').hidden = false;
@@ -303,22 +386,38 @@ form.addEventListener('submit', event => {
     return;
   }
   const sender = $('#anonymous').checked ? '익명의 산타' : ($('#sender-name').value.trim() || '익명의 산타');
-  const gift = {
-    id: `gift-${crypto.randomUUID()}`,
-    food, sender,
-    wrap: new FormData(form).get('wrap'),
-    date: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date()).replaceAll('-', '.'),
-    opened: false,
-  };
-  state.gifts.unshift(gift);
-  state.filter = 'all';
-  render();
-  composeDialog.close();
-  const card = grid.firstElementChild;
-  card.classList.add('new-gift');
-  $('#gifts').scrollIntoView({ behavior: reduceMotion.matches ? 'instant' : 'smooth', block: 'start' });
-  card.querySelector('button').focus({ preventScroll: true });
-  showToast('맛있는 마음을 포장했어요. 새 선물이 도착했습니다!');
+  const wrap = new FormData(form).get('wrap');
+  const signature = JSON.stringify({ food, sender, wrap });
+  if (pendingSubmission?.signature !== signature) {
+    pendingSubmission = { signature, id: `gift-${crypto.randomUUID()}` };
+  }
+  state.saving = true;
+  $('#save-error').hidden = true;
+  updateConnectionState();
+  try {
+    const saved = await giftStore.saveGift({ id: pendingSubmission.id, food, sender, wrap });
+    const navigateToGift = composeDialog.open;
+    state.gifts = upsertSavedGift(state.gifts, saved, openedHistory);
+    if (navigateToGift) state.filter = 'all';
+    pendingSubmission = undefined;
+    render();
+    if (composeDialog.open) composeDialog.close();
+    if (navigateToGift) {
+      const card = Array.from(grid.children).find(item => item.dataset.id === saved.id);
+      card?.classList.add('new-gift');
+      $('#gifts').scrollIntoView({ behavior: reduceMotion.matches ? 'instant' : 'smooth', block: 'start' });
+      card?.querySelector('button')?.focus({ preventScroll: true });
+    }
+    showToast('맛있는 마음을 저장했어요. 새 선물이 도착했습니다!');
+  } catch (error) {
+    console.warn('Gift save failed:', error?.code || 'unknown');
+    $('#save-error').textContent = '선물을 저장하지 못했어요. 입력한 내용은 그대로 두었으니 다시 시도해 주세요.';
+    $('#save-error').hidden = false;
+    if (!composeDialog.open) showToast('선물을 저장하지 못했어요. 작성 창에서 다시 시도해 주세요.');
+  } finally {
+    state.saving = false;
+    updateConnectionState();
+  }
 });
 
 document.querySelectorAll('[data-filter]').forEach(button => button.addEventListener('click', () => {
@@ -346,3 +445,5 @@ $('#shuffle').addEventListener('click', () => {
 
 updateWrapPreview();
 render();
+connectStorage();
+window.addEventListener('online', () => { if (!state.connected) connectStorage(); });
