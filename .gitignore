@@ -1,6 +1,8 @@
 dist/
 node_modules/
-.firebase/
-firebase-debug.log*
-firestore-debug.log*
+supabase/.temp/
+supabase/.branches/
+.env
+.env.*
+!.env.example
 .DS_Store

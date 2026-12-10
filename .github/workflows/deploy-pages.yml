@@ -35,6 +35,9 @@ jobs:
       - name: Build static site
         run: npm run build
 
+      - name: Verify hosted storage and browser access
+        run: npm run verify:storage
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 

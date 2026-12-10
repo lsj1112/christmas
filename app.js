@@ -1,4 +1,4 @@
-import { createGiftStore } from './firebase-store.js';
+import { createGiftStore } from './gift-store.js';
 import { createOpenedHistory, mergeGiftRecords, upsertSavedGift } from './gift-history.js';
 
 const state = { gifts: [], filter: 'all', openingAll: false, hasLoaded: false, loading: true, connected: false, saving: false, error: null };
