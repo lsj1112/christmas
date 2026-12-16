@@ -1,5 +1,6 @@
 import { createGiftStore } from './gift-store.js';
 import { createOpenedHistory, mergeGiftRecords, upsertSavedGift } from './gift-history.js';
+import { rankFoods } from './food-rankings.js';
 
 const state = { gifts: [], filter: 'all', openingAll: false, hasLoaded: false, loading: true, connected: false, saving: false, error: null };
 const giftStore = createGiftStore();
@@ -157,6 +158,7 @@ function render() {
   updateOpenAllButton();
   $('#empty-action').hidden = state.gifts.length === 0;
   updateConnectionState();
+  renderRankings();
   if (empty) {
     if (state.gifts.length === 0) {
       $('#empty-title').textContent = '아직 도착한 선물이 없어요';
@@ -167,6 +169,54 @@ function render() {
       $('#empty-action').textContent = state.filter === 'opened' ? '모든 선물 보기' : '열어본 편지 보기';
     }
   }
+}
+
+let rankingFingerprint;
+const recommendationNumber = new Intl.NumberFormat('ko-KR');
+
+function renderRankings() {
+  const rankings = rankFoods(state.gifts);
+  $('#food-rankings').setAttribute('aria-busy', String(state.loading));
+  $('#ranking-description').textContent = !state.hasLoaded
+    ? state.error ? '선물 목록에 연결되면 음식 순위를 볼 수 있어요.' : '음식별 추천을 모으고 있어요.'
+    : rankings.length ? '여러분이 보내주신 맛있는 마음, 가장 많이 추천받은 메뉴예요.' : '아직 추천된 음식이 없어요. 첫 선물이 도착하면 순위가 채워져요.';
+  $('#ranking-podium').hidden = !state.hasLoaded;
+  $('#ranking-rest').hidden = !state.hasLoaded || rankings.length <= 3;
+  $('#ranking-summary').hidden = !state.hasLoaded || !rankings.length;
+  $('#ranking-footnote').hidden = !state.hasLoaded || rankings.length < 2;
+  $('#ranking-summary').textContent = recommendationNumber.format(rankings.length) + '가지 음식 · ' + recommendationNumber.format(state.gifts.length) + '개의 추천';
+  const fingerprint = JSON.stringify(rankings);
+  if (rankingFingerprint === fingerprint) return;
+  rankingFingerprint = fingerprint;
+
+  $('#ranking-podium').replaceChildren(...Array.from({ length: 3 }, (_, index) => {
+    const entry = rankings[index];
+    const card = document.createElement('article');
+    card.className = 'rank-card' + (entry ? '' : ' rank-card-empty');
+    card.innerHTML = '<div class="rank-card-top"><span class="rank-badge"></span><span class="rank-star" aria-hidden="true">✦</span></div><h3 class="rank-food"></h3><p class="rank-count"></p>';
+    card.querySelector('.rank-badge').textContent = (index + 1) + '등';
+    card.querySelector('.rank-food').textContent = entry?.name || '아직 비어 있어요';
+    const count = card.querySelector('.rank-count');
+    if (entry) {
+      const number = document.createElement('strong');
+      number.textContent = recommendationNumber.format(entry.count);
+      count.append('추천 ', number, '회');
+    } else count.textContent = '맛있는 추천을 기다려요';
+    return card;
+  }));
+
+  const scroll = $('#ranking-scroll');
+  const scrollTop = scroll.scrollTop;
+  $('#ranking-list').replaceChildren(...rankings.slice(3).map((entry, index) => {
+    const row = document.createElement('li');
+    row.className = 'ranking-row';
+    row.innerHTML = '<span class="ranking-position"></span><span class="ranking-food"></span><span class="ranking-votes"></span>';
+    row.querySelector('.ranking-position').textContent = (index + 4) + '등';
+    row.querySelector('.ranking-food').textContent = entry.name;
+    row.querySelector('.ranking-votes').textContent = recommendationNumber.format(entry.count) + '회';
+    return row;
+  }));
+  scroll.scrollTop = scrollTop;
 }
 
 function createCard(gift) {
